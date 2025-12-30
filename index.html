@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Color Cricket Pro</title>
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<style>
+body{
+  margin:0;background:#0b1020;color:#fff;
+  font-family:Arial;text-align:center;
+}
+h2{margin:8px}
+#wrap{max-width:360px;margin:auto}
+canvas{
+  width:100%;height:auto;
+  background:linear-gradient(#4facfe,#00f2fe);
+  border:3px solid #fff;border-radius:10px;
+  touch-action:none;
+}
+#hud{display:flex;justify-content:space-between;margin:6px 0}
+#msg{min-height:22px}
+#powerBox{height:10px;background:#222;border-radius:6px;overflow:hidden}
+#power{height:100%;width:0%;background:linear-gradient(90deg,#0f0,#ff0,#f00)}
+button{
+  padding:10px 16px;border:0;border-radius:10px;
+  background:#ffd700;font-weight:bold;margin:6px;
+}
+</style>
+</head>
+
+<body>
+<h2>🏏 Color Cricket Pro</h2>
+<div id="wrap">
+  <canvas id="c" width="320" height="420"></canvas>
+  <div id="hud">
+    <div>Score: <b id="sc">0</b></div>
+    <div>Best: <b id="best">0</b></div>
+  </div>
+  <div id="msg"></div>
+  <div id="powerBox"><div id="power"></div></div>
+  <button id="restart" style="display:none">Restart</button>
+</div>
+
+<script>
+const c=document.getElementById("c"),x=c.getContext("2d");
+const scEl=document.getElementById("sc");
+const bestEl=document.getElementById("best");
+const msgEl=document.getElementById("msg");
+const pEl=document.getElementById("power");
+const restartBtn=document.getElementById("restart");
+
+let best=+localStorage.getItem("cc_best")||0;
+bestEl.textContent=best;
+
+let score=0,gameOver=false,charging=false,power=0;
+
+const bat={x:120,y:380,w:80,h:10};
+const ball={x:160,y:40,r:8,dy:3};
+
+function draw(){
+  x.clearRect(0,0,c.width,c.height);
+
+  // ball
+  x.beginPath();
+  x.arc(ball.x,ball.y,ball.r,0,Math.PI*2);
+  x.fillStyle="#ff5252"; x.fill();
+
+  // bat
+  x.fillStyle="#ff9800";
+  x.fillRect(bat.x,bat.y,bat.w,bat.h);
+
+  if(!gameOver){
+    ball.y+=ball.dy;
+
+    // collision
+    if(ball.y+ball.r>=bat.y &&
+       ball.x>=bat.x &&
+       ball.x<=bat.x+bat.w){
+
+      const run = power>70?6:4;
+      score+=run; scEl.textContent=score;
+      msgEl.textContent = run+" RUNS!";
+      ball.dy = Math.min(6, ball.dy+0.3);
+      resetBall();
+    }
+
+    // miss
+    if(ball.y>c.height){
+      gameOver=true;
+      msgEl.textContent="GAME OVER 😢";
+      best=Math.max(best,score);
+      localStorage.setItem("cc_best",best);
+      bestEl.textContent=best;
+      restartBtn.style.display="inline-block";
+    }
+  }
+
+  requestAnimationFrame(draw);
+}
+
+function resetBall(){
+  ball.y=40; ball.x=Math.random()*(c.width-40)+20;
+  power=0; pEl.style.width="0%";
+}
+
+// move bat
+function moveBat(px){
+  const r=c.getBoundingClientRect();
+  bat.x=Math.max(0,Math.min(c.width-bat.w,px-r.left-bat.w/2));
+}
+c.addEventListener("mousemove",e=>moveBat(e.clientX));
+c.addEventListener("touchmove",e=>{
+  e.preventDefault(); moveBat(e.touches[0].clientX);
+},{passive:false});
+
+// power charge
+c.addEventListener("touchstart",()=>charging=true);
+c.addEventListener("touchend",()=>charging=false);
+c.addEventListener("mousedown",()=>charging=true);
+c.addEventListener("mouseup",()=>charging=false);
+
+function powerLoop(){
+  if(charging && !gameOver){
+    power=Math.min(100,power+2);
+    pEl.style.width=power+"%";
+  }
+  requestAnimationFrame(powerLoop);
+}
+
+// restart
+restartBtn.onclick=()=>{
+  score=0; gameOver=false; scEl.textContent=0;
+  msgEl.textContent=""; restartBtn.style.display="none";
+  ball.dy=3; resetBall();
+};
+
+draw(); powerLoop();
+</script>
+</body>
+</html>
